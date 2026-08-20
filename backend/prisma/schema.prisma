@@ -1,0 +1,134 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  type      String   @default("business") // "business" | "education"
+  createdAt DateTime @default(now())
+
+  users          User[]
+  campaigns      Campaign[]
+  leads          Lead[]
+  orders         Order[]
+  pipelineStages PipelineStage[]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  orgId        String
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("Admin") // "Admin" | "Sales Rep" | "Counselor" | "Viewer"
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+
+  organization Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  interactions Interaction[]
+}
+
+model Campaign {
+  id              String   @id @default(uuid())
+  orgId           String
+  name            String
+  channel         String   // "meta" | "instagram" | "linkedin" | "google_ads" | "youtube" | "email" | "whatsapp"
+  plannedBudget   Float    @default(0)
+  allocatedBudget Float    @default(0)
+  startDate       String?
+  endDate         String?
+  status          String   @default("Active") // "Active" | "Terminate" | "Yet To Start"
+  assignees       String   @default("Team")
+  createdAt       DateTime @default(now())
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  leads        Lead[]
+  orders       Order[]
+}
+
+model PipelineStage {
+  id           String   @id @default(uuid())
+  orgId        String
+  pipelineType String   // "lead" | "order"
+  name         String
+  orderIndex   Int
+  orgType      String   @default("business") // "business" | "education"
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model Lead {
+  id            String   @id @default(uuid())
+  orgId         String
+  campaignId    String?
+  leadCode      String   @unique // e.g. "LD-1092"
+  name          String   // Title or Organization
+  contactPerson String
+  email         String
+  phone         String
+  value         Float    @default(0)
+  sourceChannel String   // "LinkedIn" | "Meta" | "Google Ads" | "Website" | "Email"
+  currentStage  String   // "Lead Received" | "Lead Qualification" | "Lead Evaluation" | "Lead Closed"
+  priority      String   @default("warm") // "hot" | "warm" | "cold"
+  ageDays       Int      @default(1)
+  assignedRep   String   @default("Alex Rivers")
+  rawPayload    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  organization Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  campaign     Campaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  orders       Order[]
+  interactions Interaction[]
+  conversions  Conversion[]
+}
+
+model Order {
+  id            String    @id @default(uuid())
+  orgId         String
+  leadId        String?
+  campaignId    String?
+  orderCode     String    @unique // e.g. "ORD-LINKEDIN-2026-08-1"
+  title         String
+  customerName  String
+  value         Float     @default(0)
+  paidAmount    Float     @default(0)
+  currentStage  String    // "Order Received" | "Order In Progress" | "Order Completed" | "Delivered"
+  sourceChannel String    // "LinkedIn" | "Meta" | "Google Ads" | "Direct"
+  assignedRep   String    @default("Sarah Jenkins")
+  ageDays       Int       @default(2)
+  isConverted   Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  deliveredAt   DateTime?
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  lead         Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  campaign     Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+}
+
+model Interaction {
+  id        String   @id @default(uuid())
+  leadId    String
+  userId    String?
+  type      String   // "note" | "call" | "email" | "status_change"
+  content   String
+  createdAt DateTime @default(now())
+
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model Conversion {
+  id          String   @id @default(uuid())
+  leadId      String
+  value       Float
+  convertedAt DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}

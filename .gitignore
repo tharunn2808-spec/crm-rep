@@ -1,0 +1,16 @@
+node_modules/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases and generated Prisma files
+backend/prisma/*.db
+backend/prisma/*.db-journal
+
+# Build and runtime output
+dist/
+frontend/dist/
+*.log
+npm-debug.log*
