@@ -3,12 +3,14 @@ services:
     name: omnilead-crm
     runtime: node
     plan: free
-    buildCommand: npm run build && cd backend && npx prisma db push && node prisma/seed.js
+    buildCommand: npm run build && cd backend && npx prisma db push --skip-generate
     startCommand: npm start
     envVars:
       - key: DATABASE_URL
-        value: file:./dev.db
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: NODE_ENV
         value: production
+      - key: CLIENT_URL
+        sync: false

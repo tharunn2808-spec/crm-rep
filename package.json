@@ -3,15 +3,11 @@
   "version": "1.0.0",
   "description": "OmniLead - Full-Stack Multi-Channel CRM & Lead Management System",
   "scripts": {
+    "dev": "npm run dev --prefix frontend",
+    "serve": "npm run serve --prefix backend",
     "install:all": "npm install --prefix backend && npm install --prefix frontend",
-    "db:setup": "cd backend && npx prisma db push && node prisma/seed.js",
-    "build": "cd frontend && npm install && npm run build && cd ../backend && npm install && npx prisma generate",
-    "start": "cd backend && node src/server.js",
-    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
-    "dev:backend": "cd backend && npm run dev",
-    "dev:frontend": "cd frontend && npm run dev"
-  },
-  "devDependencies": {
-    "concurrently": "^10.0.5"
+    "db:setup": "npm run prisma:db-push --prefix backend && npm run seed --prefix backend",
+    "build": "npm install --prefix frontend && npm run build --prefix frontend && npm install --prefix backend && npm run prisma:generate --prefix backend",
+    "start": "npm start --prefix backend"
   }
 }

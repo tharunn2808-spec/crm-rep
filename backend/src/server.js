@@ -5,6 +5,12 @@ const dotenv = require('dotenv');
 
 dotenv.config();
 
+if (!process.env.DATABASE_URL || !process.env.JWT_SECRET) {
+  console.error('DATABASE_URL and JWT_SECRET must be configured.');
+  process.exit(1);
+}
+
+const prisma = require('./utils/prisma');
 const authMiddleware = require('./middleware/auth');
 const authController = require('./controllers/authController');
 const leadController = require('./controllers/leadController');
@@ -20,7 +26,25 @@ const PORT = process.env.PORT || 5000;
 
 // Middleware
 app.use(cors({
-  origin: '*',
+  origin: (origin, callback) => {
+    const configuredOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const allowedOrigins = process.env.NODE_ENV === 'production'
+      ? configuredOrigins
+      : [...new Set([
+        ...configuredOrigins,
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+      ])];
+
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error('Origin is not allowed by CORS'));
+  },
   credentials: true,
 }));
 app.use(express.json());
@@ -79,20 +103,37 @@ app.post('/api/webhooks/linkedin', webhookController.handleLinkedInWebhook);
 app.post('/api/webhooks/google-ads', webhookController.handleGoogleAdsWebhook);
 app.post('/api/webhooks/simulate', authMiddleware, webhookController.simulateIncomingLead);
 
-// Serve static frontend in production if built
-const frontendBuildPath = path.join(__dirname, '../../frontend/dist');
-app.use(express.static(frontendBuildPath));
-app.get('*', (req, res) => {
-  if (!req.path.startsWith('/api')) {
-    res.sendFile(path.join(frontendBuildPath, 'index.html'), (err) => {
-      if (err) {
-        res.status(404).send('Frontend build not found. Please run frontend dev server.');
-      }
-    });
-  }
-});
+// Serve static frontend ONLY in production
+if (process.env.NODE_ENV === 'production') {
+  const frontendBuildPath = path.join(__dirname, '../../frontend/dist');
+  app.use(express.static(frontendBuildPath));
+  app.get('*', (req, res) => {
+    if (!req.path.startsWith('/api')) {
+      res.sendFile(path.join(frontendBuildPath, 'index.html'), (err) => {
+        if (err) {
+          res.status(404).send('Frontend build not found. Please run frontend dev server.');
+        }
+      });
+    }
+  });
+} else {
+  // Development: API only — frontend is served separately by Vite
+  app.get('/', (req, res) => {
+    res.json({ status: 'ok', message: 'OmniLead API Server (dev mode) — Frontend runs at http://localhost:5173' });
+  });
+}
 
-// Start Server
-app.listen(PORT, () => {
-  console.log(`🚀 OmniLead Backend Server running on port ${PORT}`);
-});
+// Verify the database before accepting requests so startup failures are explicit.
+const startServer = async () => {
+  try {
+    await prisma.$connect();
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`OmniLead Backend Server running on 0.0.0.0:${PORT}`);
+    });
+  } catch (error) {
+    console.error('Unable to connect to PostgreSQL:', error.message);
+    process.exit(1);
+  }
+};
+
+startServer();

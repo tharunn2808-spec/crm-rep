@@ -8,9 +8,14 @@ node_modules/
 # Local databases and generated Prisma files
 backend/prisma/*.db
 backend/prisma/*.db-journal
+*.sqlite
+*.sqlite3
 
 # Build and runtime output
 dist/
+build/
 frontend/dist/
 *.log
 npm-debug.log*
+*.pem
+*.key
